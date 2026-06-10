@@ -85,6 +85,7 @@
                 <span class="badge badge-status badge-{{ order.status }} fs-6">{{ order.status|upper }}</span>
             </div>
             <form method="POST" action="{{ url_for('orders.update_status', order_id=order.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="mb-2">
                     <select name="status" class="form-select form-select-sm">
                         {% for s in statuses %}

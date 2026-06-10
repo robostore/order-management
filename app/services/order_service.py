@@ -33,8 +33,11 @@ def create_order_from_whatsapp(customer, items_data):
 
     items_data: list of {'sku': str, 'quantity': int}
     Retries on duplicate order number (race condition between concurrent sources).
+    Uses savepoints so that a retry rollback doesn't discard the caller's
+    pending session objects (e.g. inbound WhatsAppMessage log).
     """
     for _attempt in range(3):
+        savepoint = db.session.begin_nested()
         try:
             order = Order(
                 order_number=generate_order_number(),
@@ -61,10 +64,10 @@ def create_order_from_whatsapp(customer, items_data):
 
             log = OrderStatusLog(order=order, new_status='new', note='Order via WhatsApp')
             db.session.add(log)
-            db.session.commit()
+            savepoint.commit()
             return order
         except IntegrityError:
-            db.session.rollback()
+            savepoint.rollback()
     return None
 
 

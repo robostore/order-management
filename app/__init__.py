@@ -2,6 +2,7 @@ import os
 
 from flask import Flask
 from flask_login import LoginManager
+from flask_wtf.csrf import CSRFProtect
 
 from app.config import Config
 from app.models import db, User
@@ -9,6 +10,7 @@ from app.models import db, User
 login_manager = LoginManager()
 login_manager.login_view = 'auth.login'
 login_manager.login_message_category = 'warning'
+csrf = CSRFProtect()
 
 
 def create_app(config_class=Config):
@@ -19,6 +21,7 @@ def create_app(config_class=Config):
 
     db.init_app(app)
     login_manager.init_app(app)
+    csrf.init_app(app)
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -41,6 +44,10 @@ def create_app(config_class=Config):
     app.register_blueprint(reports_bp, url_prefix='/reports')
     app.register_blueprint(whatsapp_bp, url_prefix='/whatsapp')
     app.register_blueprint(api_bp, url_prefix='/api')
+
+    # Exempt endpoints that receive external POSTs (not browser forms)
+    csrf.exempt(whatsapp_bp)
+    csrf.exempt(api_bp)
 
     with app.app_context():
         db.create_all()

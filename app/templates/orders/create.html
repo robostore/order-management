@@ -4,6 +4,7 @@
 
 {% block content %}
 <form method="POST" id="orderForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="row g-3">
         <!-- Order Info -->
         <div class="col-lg-8">
