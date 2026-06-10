@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}Reports — {{ label }}{% endblock %}
+
+{% block content %}
+<!-- Period Selector -->
+<div class="table-card mb-3">
+    <div class="p-3">
+        <form class="row g-2 align-items-end" method="GET">
+            <div class="col-auto">
+                <div class="btn-group btn-group-sm">
+                    <a href="{{ url_for('reports.index', period='today') }}" class="btn {% if period == 'today' %}btn-primary{% else %}btn-outline-primary{% endif %}">Today</a>
+                    <a href="{{ url_for('reports.index', period='week') }}" class="btn {% if period == 'week' %}btn-primary{% else %}btn-outline-primary{% endif %}">This Week</a>
+                    <a href="{{ url_for('reports.index', period='month') }}" class="btn {% if period == 'month' %}btn-primary{% else %}btn-outline-primary{% endif %}">This Month</a>
+                </div>
+            </div>
+            <div class="col-auto">
+                <input type="date" name="start_date" class="form-control form-control-sm">
+            </div>
+            <div class="col-auto">
+                <input type="date" name="end_date" class="form-control form-control-sm">
+            </div>
+            <div class="col-auto">
+                <input type="hidden" name="period" value="custom">
+                <button class="btn btn-sm btn-outline-primary">Custom Range</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Summary Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <div class="stat-card text-center">
+            <div class="text-muted small">Total Orders</div>
+            <div class="fs-3 fw-bold text-primary">{{ total_orders }}</div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="stat-card text-center">
+            <div class="text-muted small">Total Revenue</div>
+            <div class="fs-3 fw-bold text-success">{{ config.CURRENCY_SYMBOL }}{{ '{:,.0f}'.format(total_revenue) }}</div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="stat-card text-center">
+            <div class="text-muted small">Avg Order Value</div>
+            <div class="fs-3 fw-bold">{{ config.CURRENCY_SYMBOL }}{{ '{:,.0f}'.format(avg_order_value) }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <!-- Status Breakdown -->
+    <div class="col-md-6">
+        <div class="table-card p-3 h-100">
+            <h6 class="fw-semibold mb-3">Order Status Breakdown</h6>
+            {% for status, count in status_counts.items() %}
+            <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                <span class="badge badge-status badge-{{ status }}">{{ status }}</span>
+                <span class="fw-semibold">{{ count }}</span>
+            </div>
+            {% endfor %}
+            {% if not status_counts %}
+            <p class="text-muted small mb-0">No data for this period.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Source Breakdown -->
+    <div class="col-md-6">
+        <div class="table-card p-3 h-100">
+            <h6 class="fw-semibold mb-3">Order Source</h6>
+            <div class="d-flex justify-content-around text-center py-3">
+                <div>
+                    <div class="fs-3 fw-bold">{{ dashboard_orders }}</div>
+                    <div class="text-muted small"><i class="bi bi-display me-1"></i>Dashboard</div>
+                </div>
+                <div>
+                    <div class="fs-3 fw-bold text-success">{{ whatsapp_orders }}</div>
+                    <div class="text-muted small"><i class="bi bi-whatsapp me-1"></i>WhatsApp</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- Top Customers -->
+    <div class="col-md-6">
+        <div class="table-card">
+            <div class="card-header">Top Customers</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light">
+                        <tr><th>Customer</th><th>Orders</th><th class="text-end">Revenue</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for name, phone, count, total in top_customers %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ name }}</div>
+                                <div class="text-muted" style="font-size:0.7rem">{{ phone }}</div>
+                            </td>
+                            <td>{{ count }}</td>
+                            <td class="text-end">{{ config.CURRENCY_SYMBOL }}{{ '{:,.0f}'.format(total or 0) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">No data</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Products -->
+    <div class="col-md-6">
+        <div class="table-card">
+            <div class="card-header">Top Products</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead class="table-light">
+                        <tr><th>Product</th><th class="text-end">Qty Sold</th><th class="text-end">Revenue</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for name, sku, qty, value in top_products %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ name }}</div>
+                                <div class="text-muted" style="font-size:0.7rem">{{ sku }}</div>
+                            </td>
+                            <td class="text-end">{{ qty }}</td>
+                            <td class="text-end">{{ config.CURRENCY_SYMBOL }}{{ '{:,.0f}'.format(value or 0) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">No data</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Import Products{% endblock %}
+{% block page_title %}Import Products from CSV{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="table-card p-4">
+            <div class="mb-4">
+                <h6 class="fw-semibold">CSV Format</h6>
+                <p class="text-muted small">Your CSV file should have these columns (first row = headers):</p>
+                <div class="bg-light p-3 rounded">
+                    <code>sku,name,category,price,unit,stock,min_order_qty,description</code>
+                </div>
+                <p class="text-muted small mt-2">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Products with existing SKU codes will be skipped. Categories will be auto-created if they don't exist.
+                </p>
+            </div>
+
+            <form method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label class="form-label">Select CSV File</label>
+                    <input type="file" name="csv_file" class="form-control" accept=".csv" required>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-upload me-1"></i> Import
+                    </button>
+                    <a href="{{ url_for('products.index') }}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+
+            <hr class="my-4">
+
+            <h6 class="fw-semibold">Example CSV</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                        <tr><th>sku</th><th>name</th><th>category</th><th>price</th><th>unit</th><th>stock</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>CH-001</td><td>Cabinet Handle Chrome 4"</td><td>Cabinet Handles</td><td>45</td><td>pcs</td><td>500</td></tr>
+                        <tr><td>DH-001</td><td>Main Door Handle SS 12"</td><td>Door Handles</td><td>350</td><td>pair</td><td>100</td></tr>
+                        <tr><td>KN-001</td><td>Round Knob Brass 25mm</td><td>Knobs</td><td>25</td><td>pcs</td><td>1000</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

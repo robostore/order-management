@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block page_title %}Customers{% endblock %}
+{% block page_actions %}
+<a href="{{ url_for('customers.create') }}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-lg me-1"></i> Add Customer
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="table-card mb-3">
+    <div class="p-3">
+        <form class="row g-2 align-items-end" method="GET">
+            <div class="col-md-5">
+                <input type="text" name="search" class="form-control form-control-sm"
+                       placeholder="Search by name, phone, or city" value="{{ search }}">
+            </div>
+            <div class="col-auto">
+                <button class="btn btn-sm btn-outline-primary"><i class="bi bi-search"></i> Search</button>
+                <a href="{{ url_for('customers.index') }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Name</th>
+                    <th>Phone</th>
+                    <th>City</th>
+                    <th>Orders</th>
+                    <th>Total Revenue</th>
+                    <th>Added</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for customer in customers.items %}
+                <tr onclick="window.location='{{ url_for('customers.detail', customer_id=customer.id) }}'" style="cursor:pointer">
+                    <td class="fw-semibold">{{ customer.name }}</td>
+                    <td>{{ customer.phone }}</td>
+                    <td>{{ customer.city or '-' }}</td>
+                    <td>{{ customer.total_orders }}</td>
+                    <td>{{ config.CURRENCY_SYMBOL }}{{ '{:,.0f}'.format(customer.total_revenue) }}</td>
+                    <td class="text-muted small">{{ customer.created_at.strftime('%d %b %Y') }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No customers found</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if customers.pages > 1 %}
+    <div class="p-3 d-flex justify-content-center">
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                {% for page_num in customers.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                {% if page_num %}
+                <li class="page-item {% if page_num == customers.page %}active{% endif %}">
+                    <a class="page-link" href="{{ url_for('customers.index', page=page_num, search=search) }}">{{ page_num }}</a>
+                </li>
+                {% else %}
+                <li class="page-item disabled"><span class="page-link">...</span></li>
+                {% endif %}
+                {% endfor %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
