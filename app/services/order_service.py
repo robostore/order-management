@@ -1,10 +1,18 @@
+from sqlalchemy.exc import IntegrityError
+
 from app.models import Customer, Order, OrderItem, OrderStatusLog, Product, db
 
 
 def generate_order_number():
-    last = Order.query.order_by(Order.id.desc()).first()
-    next_num = (last.id + 1) if last else 1
-    return f'ORD-{next_num:06d}'
+    """Generate next order number based on the highest existing number."""
+    last = (Order.query
+            .order_by(Order.order_number.desc())
+            .first())
+    if last:
+        num = int(last.order_number.split('-')[1]) + 1
+    else:
+        num = 1
+    return f'ORD-{num:06d}'
 
 
 def find_or_create_customer(phone, name=None):
@@ -24,35 +32,40 @@ def create_order_from_whatsapp(customer, items_data):
     """Create an order from WhatsApp bot conversation.
 
     items_data: list of {'sku': str, 'quantity': int}
+    Retries on duplicate order number (race condition between concurrent sources).
     """
-    order = Order(
-        order_number=generate_order_number(),
-        customer_id=customer.id,
-        delivery_address=customer.address or '',
-        source='whatsapp',
-    )
-    db.session.add(order)
+    for _attempt in range(3):
+        try:
+            order = Order(
+                order_number=generate_order_number(),
+                customer_id=customer.id,
+                delivery_address=customer.address or '',
+                source='whatsapp',
+            )
+            db.session.add(order)
 
-    for item in items_data:
-        product = Product.query.filter_by(sku=item['sku'].upper(), is_active=True).first()
-        if not product:
-            continue
-        order_item = OrderItem(
-            order=order,
-            product_id=product.id,
-            quantity=item['quantity'],
-            unit_price=product.price,
-        )
-        db.session.add(order_item)
+            for item in items_data:
+                product = Product.query.filter_by(sku=item['sku'].upper(), is_active=True).first()
+                if not product:
+                    continue
+                order_item = OrderItem(
+                    order=order,
+                    product_id=product.id,
+                    quantity=item['quantity'],
+                    unit_price=product.price,
+                )
+                db.session.add(order_item)
 
-    db.session.flush()
-    order.recalculate_total()
+            db.session.flush()
+            order.recalculate_total()
 
-    log = OrderStatusLog(order=order, new_status='new', note='Order via WhatsApp')
-    db.session.add(log)
-    db.session.commit()
-
-    return order
+            log = OrderStatusLog(order=order, new_status='new', note='Order via WhatsApp')
+            db.session.add(log)
+            db.session.commit()
+            return order
+        except IntegrityError:
+            db.session.rollback()
+    return None
 
 
 def get_recent_orders_for_customer(customer_id, limit=5):

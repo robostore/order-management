@@ -16,6 +16,7 @@ class Config:
     WHATSAPP_PHONE_NUMBER_ID = os.environ.get('WHATSAPP_PHONE_NUMBER_ID', '')
     WHATSAPP_ACCESS_TOKEN = os.environ.get('WHATSAPP_ACCESS_TOKEN', '')
     WHATSAPP_VERIFY_TOKEN = os.environ.get('WHATSAPP_VERIFY_TOKEN', 'order-mgmt-verify-token')
+    WHATSAPP_APP_SECRET = os.environ.get('WHATSAPP_APP_SECRET', '')
 
     # Business settings
     BUSINESS_NAME = os.environ.get('BUSINESS_NAME', 'Navdurga Hardware')

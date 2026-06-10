@@ -3,17 +3,14 @@ from datetime import datetime, timezone
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
+from sqlalchemy.exc import IntegrityError
+
 from app.models import (
     ORDER_STATUSES, Customer, Order, OrderItem, OrderStatusLog, Product, db,
 )
+from app.services.order_service import generate_order_number
 
 orders_bp = Blueprint('orders', __name__)
-
-
-def generate_order_number():
-    last = Order.query.order_by(Order.id.desc()).first()
-    next_num = (last.id + 1) if last else 1
-    return f'ORD-{next_num:06d}'
 
 
 @orders_bp.route('/')
@@ -59,45 +56,51 @@ def create():
             flash('Please select a customer.', 'danger')
             return redirect(url_for('orders.create'))
 
-        order = Order(
-            order_number=generate_order_number(),
-            customer_id=customer_id,
-            delivery_address=delivery_address,
-            notes=notes,
-            source='dashboard',
-            created_by_id=current_user.id,
-        )
-        db.session.add(order)
-
-        # Parse items from form
         product_ids = request.form.getlist('product_id[]')
         quantities = request.form.getlist('quantity[]')
 
-        for pid, qty in zip(product_ids, quantities):
-            if not pid or not qty:
-                continue
-            product = db.session.get(Product, int(pid))
-            if product:
-                item = OrderItem(
-                    order=order,
-                    product_id=product.id,
-                    quantity=int(qty),
-                    unit_price=product.price,
+        for _attempt in range(3):
+            try:
+                order = Order(
+                    order_number=generate_order_number(),
+                    customer_id=customer_id,
+                    delivery_address=delivery_address,
+                    notes=notes,
+                    source='dashboard',
+                    created_by_id=current_user.id,
                 )
-                db.session.add(item)
+                db.session.add(order)
 
-        db.session.flush()
-        order.recalculate_total()
+                for pid, qty in zip(product_ids, quantities):
+                    if not pid or not qty:
+                        continue
+                    product = db.session.get(Product, int(pid))
+                    if product:
+                        item = OrderItem(
+                            order=order,
+                            product_id=product.id,
+                            quantity=int(qty),
+                            unit_price=product.price,
+                        )
+                        db.session.add(item)
 
-        log = OrderStatusLog(
-            order=order, new_status='new',
-            changed_by_id=current_user.id, note='Order created'
-        )
-        db.session.add(log)
-        db.session.commit()
+                db.session.flush()
+                order.recalculate_total()
 
-        flash(f'Order {order.order_number} created successfully!', 'success')
-        return redirect(url_for('orders.detail', order_id=order.id))
+                log = OrderStatusLog(
+                    order=order, new_status='new',
+                    changed_by_id=current_user.id, note='Order created'
+                )
+                db.session.add(log)
+                db.session.commit()
+
+                flash(f'Order {order.order_number} created successfully!', 'success')
+                return redirect(url_for('orders.detail', order_id=order.id))
+            except IntegrityError:
+                db.session.rollback()
+
+        flash('Could not create order. Please try again.', 'danger')
+        return redirect(url_for('orders.create'))
 
     customers = Customer.query.order_by(Customer.name).all()
     products = Product.query.filter_by(is_active=True).order_by(Product.name).all()

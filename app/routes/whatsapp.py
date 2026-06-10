@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import logging
 from datetime import datetime, timezone
@@ -43,9 +45,27 @@ def verify():
     return 'Forbidden', 403
 
 
+def _verify_signature():
+    """Verify X-Hub-Signature-256 from Meta. Returns True if valid or if no app secret configured."""
+    app_secret = current_app.config.get('WHATSAPP_APP_SECRET', '')
+    if not app_secret:
+        return True
+    signature = request.headers.get('X-Hub-Signature-256', '')
+    if not signature.startswith('sha256='):
+        return False
+    expected = hmac.new(
+        app_secret.encode(), request.get_data(), hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(signature[7:], expected)
+
+
 @whatsapp_bp.route('/webhook', methods=['POST'])
 def receive():
     """Handle incoming WhatsApp messages."""
+    if not _verify_signature():
+        logger.warning('Invalid webhook signature — rejecting request')
+        return 'Forbidden', 403
+
     data = request.get_json(silent=True) or {}
 
     entries = data.get('entry', [])
@@ -143,6 +163,24 @@ def _handle_ordering(session, body):
         return
 
     command = body.upper().strip()
+
+    if command == 'CANCEL':
+        session.state = 'idle'
+        session.context = {}
+        _reply(phone, '❌ Order cancelled. Type *MENU* to start over.')
+        return
+
+    if command in ('STATUS', '2'):
+        _handle_status(session)
+        return
+
+    if command in ('CATALOG', '3'):
+        _handle_catalog(session, body)
+        return
+
+    if command in ('HELP', '4'):
+        _send_help(phone)
+        return
 
     if command == 'DONE':
         if not items:
