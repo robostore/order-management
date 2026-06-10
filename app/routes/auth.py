@@ -19,7 +19,7 @@ def login():
         if user and user.check_password(password) and user.is_active_user:
             login_user(user, remember=True)
             next_page = request.args.get('next')
-            if next_page and not next_page.startswith('/'):
+            if not next_page or not next_page.startswith('/') or next_page.startswith('//'):
                 next_page = None
             flash(f'Welcome back, {user.name}!', 'success')
             return redirect(next_page or url_for('dashboard.index'))

@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy.ext.mutable import MutableDict
 from werkzeug.security import check_password_hash, generate_password_hash
 
 db = SQLAlchemy()
@@ -166,7 +167,7 @@ class WhatsAppSession(db.Model):
     phone = db.Column(db.String(20), unique=True, nullable=False, index=True)
     customer_id = db.Column(db.Integer, db.ForeignKey('customers.id'))
     state = db.Column(db.String(50), default='idle')  # idle, ordering, confirming
-    context = db.Column(db.JSON, default=dict)
+    context = db.Column(MutableDict.as_mutable(db.JSON), default=dict)
     last_message_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
     customer = db.relationship('Customer')
