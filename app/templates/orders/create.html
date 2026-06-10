@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}New Order{% endblock %}
+{% block page_title %}New Order{% endblock %}
+
+{% block content %}
+<form method="POST" id="orderForm">
+    <div class="row g-3">
+        <!-- Order Info -->
+        <div class="col-lg-8">
+            <div class="table-card p-3 mb-3">
+                <h6 class="fw-semibold mb-3">Customer</h6>
+                <select name="customer_id" id="customerSelect" class="form-select" required>
+                    <option value="">Select Customer</option>
+                    {% for c in customers %}
+                    <option value="{{ c.id }}">{{ c.name }} — {{ c.phone }}</option>
+                    {% endfor %}
+                </select>
+                <div class="mt-2">
+                    <a href="{{ url_for('customers.create') }}" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-plus"></i> New Customer
+                    </a>
+                </div>
+            </div>
+
+            <div class="table-card p-3 mb-3">
+                <h6 class="fw-semibold mb-3">Order Items</h6>
+
+                <div class="mb-3">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input type="text" id="productSearch" class="form-control"
+                               placeholder="Search by SKU or product name..." autocomplete="off">
+                    </div>
+                    <div id="searchResults" class="list-group position-absolute" style="z-index:100;display:none;max-width:600px"></div>
+                </div>
+
+                <table class="table table-sm" id="itemsTable">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>SKU</th>
+                            <th style="width:100px">Price</th>
+                            <th style="width:100px">Qty</th>
+                            <th style="width:120px">Total</th>
+                            <th style="width:50px"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="itemsBody">
+                        <tr id="emptyRow">
+                            <td colspan="6" class="text-center text-muted py-3">Search and add products above</td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="4" class="text-end fw-bold">Grand Total:</td>
+                            <td class="fw-bold" id="grandTotal">{{ config.CURRENCY_SYMBOL }}0.00</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-lg-4">
+            <div class="table-card p-3 mb-3">
+                <h6 class="fw-semibold mb-3">Details</h6>
+                <div class="mb-3">
+                    <label class="form-label small">Delivery Address</label>
+                    <textarea name="delivery_address" class="form-control" rows="3"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small">Notes</label>
+                    <textarea name="notes" class="form-control" rows="2"></textarea>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 py-2">
+                <i class="bi bi-check-lg me-1"></i> Create Order
+            </button>
+            <a href="{{ url_for('orders.index') }}" class="btn btn-outline-secondary w-100 mt-2">Cancel</a>
+        </div>
+    </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const CURRENCY = '{{ config.CURRENCY_SYMBOL }}';
+const searchInput = document.getElementById('productSearch');
+const searchResults = document.getElementById('searchResults');
+const itemsBody = document.getElementById('itemsBody');
+const emptyRow = document.getElementById('emptyRow');
+let searchTimer;
+
+searchInput.addEventListener('input', function() {
+    clearTimeout(searchTimer);
+    const q = this.value.trim();
+    if (q.length < 1) { searchResults.style.display = 'none'; return; }
+    searchTimer = setTimeout(() => {
+        fetch(`{{ url_for('orders.search_products') }}?q=${encodeURIComponent(q)}`)
+            .then(r => r.json())
+            .then(products => {
+                if (!products.length) { searchResults.style.display = 'none'; return; }
+                searchResults.innerHTML = products.map(p =>
+                    `<a href="#" class="list-group-item list-group-item-action py-2" onclick="addItem(${p.id},'${p.sku}','${p.name.replace(/'/g,"\\'")}',${p.price},'${p.unit}');return false;">
+                        <strong>${p.sku}</strong> — ${p.name} <span class="text-muted">(${CURRENCY}${p.price.toFixed(2)}/${p.unit})</span>
+                    </a>`
+                ).join('');
+                searchResults.style.display = 'block';
+            });
+    }, 300);
+});
+
+document.addEventListener('click', (e) => {
+    if (!searchResults.contains(e.target) && e.target !== searchInput) {
+        searchResults.style.display = 'none';
+    }
+});
+
+function addItem(id, sku, name, price, unit) {
+    emptyRow.style.display = 'none';
+    searchResults.style.display = 'none';
+    searchInput.value = '';
+
+    const existingRow = document.querySelector(`tr[data-product-id="${id}"]`);
+    if (existingRow) {
+        const qtyInput = existingRow.querySelector('.qty-input');
+        qtyInput.value = parseInt(qtyInput.value) + 1;
+        updateRowTotal(existingRow);
+        return;
+    }
+
+    const row = document.createElement('tr');
+    row.dataset.productId = id;
+    row.innerHTML = `
+        <td>${name}<input type="hidden" name="product_id[]" value="${id}"></td>
+        <td class="text-muted">${sku}</td>
+        <td>${CURRENCY}${price.toFixed(2)}/${unit}</td>
+        <td><input type="number" name="quantity[]" class="form-control form-control-sm qty-input"
+                   value="1" min="1" data-price="${price}" onchange="updateRowTotal(this.closest('tr'))"></td>
+        <td class="row-total">${CURRENCY}${price.toFixed(2)}</td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger" onclick="removeItem(this)">
+            <i class="bi bi-trash"></i></button></td>
+    `;
+    itemsBody.appendChild(row);
+    updateGrandTotal();
+}
+
+function removeItem(btn) {
+    btn.closest('tr').remove();
+    const rows = itemsBody.querySelectorAll('tr:not(#emptyRow)');
+    if (!rows.length) emptyRow.style.display = '';
+    updateGrandTotal();
+}
+
+function updateRowTotal(row) {
+    const qty = parseInt(row.querySelector('.qty-input').value) || 0;
+    const price = parseFloat(row.querySelector('.qty-input').dataset.price) || 0;
+    row.querySelector('.row-total').textContent = CURRENCY + (qty * price).toFixed(2);
+    updateGrandTotal();
+}
+
+function updateGrandTotal() {
+    let total = 0;
+    itemsBody.querySelectorAll('.row-total').forEach(cell => {
+        total += parseFloat(cell.textContent.replace(CURRENCY, '').replace(/,/g, '')) || 0;
+    });
+    document.getElementById('grandTotal').textContent = CURRENCY + total.toFixed(2);
+}
+</script>
+{% endblock %}

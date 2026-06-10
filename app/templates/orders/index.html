@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Orders{% endblock %}
+{% block page_title %}Orders{% endblock %}
+{% block page_actions %}
+<a href="{{ url_for('orders.create') }}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-lg me-1"></i> New Order
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="table-card mb-3">
+    <div class="p-3">
+        <form class="row g-2 align-items-end" method="GET">
+            <div class="col-md-4">
+                <label class="form-label small">Search</label>
+                <input type="text" name="search" class="form-control form-control-sm"
+                       placeholder="Order #, customer name or phone" value="{{ search }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">All Statuses</option>
+                    {% for s in statuses %}
+                    <option value="{{ s }}" {% if s == current_status %}selected{% endif %}>{{ s|title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <button class="btn btn-sm btn-outline-primary" type="submit">
+                    <i class="bi bi-search"></i> Filter
+                </button>
+                <a href="{{ url_for('orders.index') }}" class="btn btn-sm btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="table-card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Order #</th>
+                    <th>Customer</th>
+                    <th>Items</th>
+                    <th>Total</th>
+                    <th>Source</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders.items %}
+                <tr onclick="window.location='{{ url_for('orders.detail', order_id=order.id) }}'" style="cursor:pointer">
+                    <td class="fw-semibold">{{ order.order_number }}</td>
+                    <td>
+                        <div>{{ order.customer.name }}</div>
+                        <div class="text-muted" style="font-size:0.75rem">{{ order.customer.phone }}</div>
+                    </td>
+                    <td>{{ order.item_count }}</td>
+                    <td>{{ config.CURRENCY_SYMBOL }}{{ '{:,.2f}'.format(order.total_amount or 0) }}</td>
+                    <td>
+                        <span class="badge {% if order.source == 'whatsapp' %}bg-success{% else %}bg-secondary{% endif %} bg-opacity-10
+                              {% if order.source == 'whatsapp' %}text-success{% else %}text-secondary{% endif %} small">
+                            {{ order.source }}
+                        </span>
+                    </td>
+                    <td><span class="badge badge-status badge-{{ order.status }}">{{ order.status }}</span></td>
+                    <td class="text-muted small">{{ order.created_at.strftime('%d %b %Y %H:%M') }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No orders found</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if orders.pages > 1 %}
+    <div class="p-3 d-flex justify-content-center">
+        <nav>
+            <ul class="pagination pagination-sm mb-0">
+                {% for page_num in orders.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                {% if page_num %}
+                <li class="page-item {% if page_num == orders.page %}active{% endif %}">
+                    <a class="page-link" href="{{ url_for('orders.index', page=page_num, status=current_status, search=search) }}">{{ page_num }}</a>
+                </li>
+                {% else %}
+                <li class="page-item disabled"><span class="page-link">...</span></li>
+                {% endif %}
+                {% endfor %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
